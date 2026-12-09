@@ -15,7 +15,6 @@ class LrcData:
     metadata: dict[str, str]
     lines: list[LyricLine]
     offset_ms: int
-    times: list[int]
 
 
 _TIMESTAMP_RE = re.compile( # парс [00:18.541] тут мин=0, cек=18,541
@@ -35,14 +34,10 @@ def _timestamp_to_ms(match: re.Match, line_number: int) -> int:
     seconds = int(match.group("seconds"))
 
     if seconds >= 60:
-        raise ValueError(
-            f"некорректные секунды в lrc-файле в строке {line_number}"
-        )
+        raise ValueError(f"некорректные секунды в lrc-файле в строке {line_number}")
 
     if match.group("hours") is not None and minutes >= 60:
-        raise ValueError(
-            f"некорректные минуты в lrc-файле в строке {line_number}"
-        )
+        raise ValueError( f"некорректные минуты в lrc-файле в строке {line_number}")
 
     fraction = match.group("fraction") or ""
     milliseconds = int((fraction + "000")[:3]) if fraction else 0
@@ -88,13 +83,9 @@ def parse_lrc(text: str) -> LrcData:
             f"{metadata.get('offset')!r}"
         )
 
-    lines = [
-        LyricLine(
-            time_ms=max(0, time_ms + offset_ms),
-            text=lyric_text,
-        )
-        for time_ms, lyric_text in raw_lines
-    ]
+    lines = [LyricLine(time_ms=max(0, time_ms + offset_ms),
+            text=lyric_text)
+        for time_ms, lyric_text in raw_lines]
 
     lines.sort(key=lambda lyric_line: lyric_line.time_ms)
 
@@ -102,7 +93,7 @@ def parse_lrc(text: str) -> LrcData:
         metadata=metadata,
         lines=lines,
         offset_ms=offset_ms,
-        times = [line.time_ms for line in lines]
+
     )
 
 
@@ -113,9 +104,8 @@ def load_lrc(path: str | Path) -> LrcData:
 
 def line_at(data: LrcData, position_ms: int) -> LyricLine | None:
     """ возвращает строку, активную в указанной позиции аудиотрека."""
-    index = bisect_right(data.times, position_ms) - 1 # инд элемента, большего чем position_ms
-
+    times = [line.time_ms for line in data.lines]
+    index = bisect_right(times, position_ms) - 1 # инд элемента, большего чем position_ms
     if index < 0:
         return None
-
     return data.lines[index]
